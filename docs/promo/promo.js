@@ -1,4 +1,4 @@
-const W = 1920, H = 1080, FPS = 60, LENGTH = 31;
+const W = 1920, H = 1080, FPS = 60, LEAD = 0.7, LENGTH = 31 + LEAD;
 const VIOLET = '#8A66F0', INK = '#1D1A2B', PAPER = '#F5F2FF', WHITE = '#FFFFFF', RED = '#E5484D', DANGER = '#B3261E', MUTED = '#59616b', LINE = '#c8ccd2';
 const canvas = document.getElementById('c');
 const g = canvas.getContext('2d', { willReadFrequently: true });
@@ -240,12 +240,22 @@ function ending(t) {
   g.save(); g.beginPath(); g.rect(0, 640, W, 90); g.clip(); const e = 1 - out(seg(t, 27.8, 0.9)); text('Check if a file is hiding something', 960, 704 + e * 90, 52, WHITE, { align: 'center', weight: 600, track: -0.6 }); g.restore();
   alpha(soft(seg(t, 28.5, 0.8)), () => text('A browser extension for JPG and PDF files. Keep your antivirus on, too.', 960, 960, 30, WHITE, { align: 'center', weight: 500 }));
 }
-function draw(t) {
+// The first frame is what video players show before anyone presses play.
+function poster(time) {
+  const p = seg(time, 0.3, 0.6); if (p >= 1) return;
+  const S = 1.45, left = 960 - (WORD_END / 2 + 22) * S;
+  alpha(1 - seg(p, 0.35, 0.65), () => { g.translate(0, -inn(p) * 420);
+    at(left + 128 * S, 470, S, 0, () => symbol(VIOLET, WHITE, {})); at(left, 470 - 128 * S, S, 0, () => glyphs.forEach((path) => { g.fillStyle = INK; g.fill(path); }));
+    text('Check if a file is hiding something', 960, 780, 56, INK, { align: 'center', weight: 600, track: -0.6 }); });
+}
+function draw(time) {
+  const t = time - LEAD;
   g.reset();
   const push = io(seg(t, 19.6, 0.8));
   if (t < 20.4) { g.save(); g.translate(0, -push * H * 0.35); opening(t); g.restore(); }
   FACTS.forEach((f, i) => panel(t, f.a, f.bg, () => { headline(f.lines, 150, 515, 108, f.fg, t, f.a - 0.2, 99); at(1440, 540, 0.98, 0, () => f.art(t, f.a)); }, FACTS[i + 1]?.a ?? 26));
   panel(t, 26, VIOLET, () => ending(t));
+  poster(time);
 }
 
 // Averages several moments inside each frame, as a camera shutter does.

@@ -16,10 +16,10 @@
 </p>
 
 <p align="center">
-  <a href="https://cdn.jsdelivr.net/gh/imtona44/doubtfile@v1.0.0/docs/promo/doubtfile-promo.mp4"><img src="docs/promo/preview.webp" alt="A silent preview of the video: a photo turns out to hide a program, and Doubtfile catches it when it's downloaded." width="720"></a>
+  <a href="https://cdn.jsdelivr.net/gh/imtona44/doubtfile@main/docs/promo/doubtfile-promo.mp4"><img src="docs/promo/preview.webp" alt="A silent preview of the video: a photo turns out to hide a program, and Doubtfile catches it when it's downloaded." width="720"></a>
 </p>
 
-<p align="center"><a href="https://cdn.jsdelivr.net/gh/imtona44/doubtfile@v1.0.0/docs/promo/doubtfile-promo.mp4">Watch the 31-second video with sound</a></p>
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/imtona44/doubtfile@main/docs/promo/doubtfile-promo.mp4">Watch the 32-second video with sound</a></p>
 
 A file called `holiday.jpg` can be a program in disguise, or a real photo with a program tucked in behind it. Doubtfile is a browser extension that looks inside your downloads and tells you, in plain words, when something doesn't add up.
 
