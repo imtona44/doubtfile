@@ -2,9 +2,11 @@
 
 Status: approved on 2026-12-24. It was called "File Checker" until it was renamed the same day.
 
+Changed on 2026-12-24 at the user's request: files are checked automatically when a download finishes, instead of being dropped onto a page.
+
 ## Goal
 
-A Chrome extension that tells you whether a file is pretending to be something else, or is hiding a program or script inside. You drop in a file and get a result with reasons in plain words.
+A Chrome extension that tells you whether a file is pretending to be something else, or is hiding a program or script inside. It checks each file you download and explains the result in plain words.
 
 It looks for disguises and hidden content. It is not an antivirus and never says a file is safe.
 
@@ -12,25 +14,27 @@ It looks for disguises and hidden content. It is not an antivirus and never says
 
 | Question | Decision | Why |
 |---|---|---|
-| How are files checked? | You drop them in or choose them | Needs no access to your disk or downloads |
-| Where does it open? | A full tab, from the toolbar button | A popup can close when it loses focus, for example when dragging a file from another window |
-| Does it use the internet? | No. The extension's security policy blocks network requests | Files stay private, and the claim can be verified |
+| How are files checked? | Automatically, when a download finishes | Nobody has to remember to check |
+| How is the file read? | From disk, with "Allow access to file URLs" turned on | Downloading each file again would need access to every website, and could fail or fetch a different file |
+| When does it interrupt? | Only for Dangerous and Suspicious | Warnings about ordinary files would teach people to ignore them |
+| Where does it open? | A full tab, from the toolbar button or a warning | Room for the reasons and the setup step |
+| Does it use the internet? | No. The extension's security policy only allows reading local files | Files stay private, and the claim can be verified |
 | How is VirusTotal used? | An optional link containing the file's SHA-256 fingerprint | No API key, request limits or upload. Nothing is sent until you click |
 | How is it built? | Plain JavaScript modules, no build step or runtime dependencies | Same as `phish-detector` |
 
 ### Approaches considered
 
-1. **Drop-in extension page (chosen).** Smallest, private, and needs no permissions.
-2. **Automatic download scanning.** More convenient, but needs the downloads permission plus either "Allow access to file URLs" or downloading each file twice. It can be added later using the same engine.
+1. **Automatic download scanning (chosen).** Works without any effort, but needs the downloads permission and "Allow access to file URLs".
+2. **Drop-in extension page (the first version).** Needs no permissions, but only helps people who remember to use it.
 3. **Adding this to `safe-to-share`.** Shares some code, but that tool answers a different question: what a file leaks, not whether it is dangerous.
 
 ## Scope of version 1
 
 - **Any file:** name tricks, and whether the content matches the extension
 - **JPG and PDF:** a full check for hidden content
-- Several files at once, each with its own result
+- Every finished download, one at a time
 
-Not included: automatic download scanning, opening archives, checking inside Office files, full checks of other formats, cleaning files, saved history, and VirusTotal's API.
+Not included: blocking or removing files automatically, opening archives, checking inside Office files, full checks of other formats, cleaning files, saved history, and VirusTotal's API.
 
 ## Results
 
@@ -128,7 +132,8 @@ These rules check whether names appear in the same file, not whether they are co
 file-checker/
   extension/
     manifest.json
-    background.js        opens the page when the toolbar button is clicked
+    background.js        notices finished downloads, stores results and shows warnings
+    file-url.js          turns a file path into a file: address
     engine/
       check.js           runs the checks and picks the result
       name.js            name tricks
@@ -138,7 +143,8 @@ file-checker/
       jpeg.js            JPG structure
       pdf.js             PDF names, streams and embedded files
     ui/
-      page.html, page.css, page.js
+      page.html, page.css, page.js   recent downloads and the setup step
+      offscreen.html, offscreen.js   hidden page that runs one check at a time
       worker.js          runs the engine away from the page
   test/
 ```
@@ -160,17 +166,18 @@ The engine returns finding IDs. The page turns them into sentences, so the wordi
 
 ### Steps
 
-1. You drop in a file. The page passes it to a worker.
+1. A download finishes. `background.js` finds its path and passes it to the hidden page, which starts a worker. Chrome doesn't let a background script start one itself.
 2. The worker reads the file and calculates its SHA-256.
 3. The engine checks the name and type, then runs the JPG or PDF checks if the content is one of those.
-4. The page shows the result, the reasons, and the VirusTotal link.
+4. `background.js` warns about a Dangerous or Suspicious file, then stores the result in memory for this browser session.
+5. The page shows the result, the reasons, the VirusTotal link, and a delete button for flagged files. Deleting asks first.
 
 ## Security
 
 The extension reads hostile files, so:
 
-- **No permissions** are requested, including host permissions.
-- **No network:** the policy for extension pages includes `connect-src 'none'`.
+- **Permissions:** `downloads`, `notifications`, `offscreen`, `storage`, and `file:///*`. No website access.
+- **No network:** the policy for extension pages includes `connect-src file:`, which blocks every website.
 - **No HTML injection:** file names and contents are only inserted with `textContent`.
 - **Nothing from a file is run, displayed or saved.** PDFs and pictures aren't previewed.
 - **Limits:** 200 MB per file, 20 MB per decompressed stream, 100 MB decompressed per file, and 30 seconds per file. After 30 seconds the worker is stopped.
@@ -186,7 +193,7 @@ A failed check never becomes "Nothing found".
 | File is over 200 MB, or can't be read | Not fully checked, with the reason |
 | A limit is reached or a check fails | Not fully checked, keeping anything already found |
 | Empty file | Not fully checked: "This file is empty" |
-| A folder is dropped | "Choose files, not a folder" |
+| File access is off, or the file was moved | The name is still checked, then Not fully checked. The page explains the setting |
 
 If a dangerous finding came before the problem, the result stays Dangerous.
 
@@ -202,12 +209,14 @@ Every rule gets one test that triggers it and one similar harmless file that doe
 - a PDF form, and a PDF that has been edited and saved several times
 - a PDF with `/JS` inside compressed picture data
 
-**Browser test** with Playwright: load the extension, choose a file, check the result, confirm that a file name containing HTML appears as text, and confirm that a network request is blocked.
+**Browser test** with Playwright: load the extension, download files from a local website, check the results and warnings (also with the background worker asleep), confirm that a file name containing HTML appears as text, and confirm that a network request is blocked.
 
 **False alarms:** before release, check at least 200 ordinary JPGs and PDFs from varied sources. The target is no Dangerous or Suspicious results. Publish the measured numbers in the README.
 
 ## Known limits
 
+- The check runs after the file is saved, so someone could open it first.
+- Downloads from other browsers and programs aren't seen.
 - It doesn't recognize known viruses. The VirusTotal link and your antivirus cover that.
 - It can miss encrypted or deliberately scrambled content.
 - It doesn't detect files that attack a flaw in a PDF reader or image viewer.

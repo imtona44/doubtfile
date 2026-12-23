@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Doubtfile: check if a file is hiding something",
   "short_name": "Doubtfile",
-  "description": "Checks whether a file is pretending to be something else or hiding a program or script. Works offline.",
+  "description": "Checks every file you download for disguises and hidden programs or scripts. Works offline.",
   "version": "0.1.0",
   "icons": {
     "16": "icons/icon-16.png",
@@ -11,8 +11,18 @@
     "128": "icons/icon-128.png"
   },
   "minimum_chrome_version": "116",
+  "permissions": [
+    "downloads",
+    "notifications",
+    "offscreen",
+    "storage"
+  ],
+  "host_permissions": [
+    "file:///*"
+  ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "action": {
     "default_title": "Doubtfile",
@@ -23,6 +33,6 @@
     }
   },
   "content_security_policy": {
-    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src file:; object-src 'none'; base-uri 'none'; form-action 'none'"
   }
 }

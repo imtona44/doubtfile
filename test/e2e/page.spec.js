@@ -1,5 +1,7 @@
 import { chromium, expect, test as base } from '@playwright/test';
+import { existsSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,56 +10,117 @@ import { bytes, jpeg, pdf, program } from '../samples.js';
 const EXTENSION = fileURLToPath(new URL('../../extension', import.meta.url));
 
 const test = base.extend({
-  page: async ({}, use) => {
+  app: async ({}, use) => {
+    const folder = await mkdtemp(path.join(tmpdir(), 'doubtfile-'));
     // Playwright's own Chromium is required: Chrome and Edge removed side-loading flags.
-    const context = await chromium.launchPersistentContext(await mkdtemp(path.join(tmpdir(), 'file-checker-')), {
+    const context = await chromium.launchPersistentContext(path.join(folder, 'profile'), {
       channel: 'chromium',
       args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
     });
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
     const page = await context.newPage();
-    await page.goto(`chrome-extension://${worker.url().split('/')[2]}/ui/page.html`);
-    await use(page);
+    const downloads = path.join(folder, 'downloads');
+    await (await context.newCDPSession(page)).send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+    const address = `chrome-extension://${worker.url().split('/')[2]}/ui/`;
+    await page.goto(`${address}page.html`);
+
+    // Downloads a file from a real local website.
+    const files = new Map();
+    const server = createServer((request, response) => {
+      const file = files.get(request.url);
+      if (!file) return response.end('<!doctype html>');
+      response.setHeader('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+      response.end(file.content);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const site = await context.newPage();
+    await site.goto(`http://127.0.0.1:${server.address().port}/`);
+    const save = async (name, content) => {
+      const url = `/${files.size + 1}`;
+      files.set(url, { name, content });
+      await site.evaluate((href) => Object.assign(document.createElement('a'), { href }).click(), url);
+    };
+    const download = async (name, content) => {
+      await save(name, content);
+      await expect(page.locator('#results > li')).toHaveCount(files.size);
+      return page.locator('#results > li').first();
+    };
+    await use({ context, worker, page, downloads, address, save, download });
     await context.close();
+    server.close();
   },
 });
 
-const file = (name, content) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) });
+const badge = (worker) => worker.evaluate(() => chrome.action.getBadgeText({}));
+const warnings = (worker) => worker.evaluate(async () => Object.keys(await chrome.notifications.getAll()).length);
 
-test('checks several files', async ({ page }) => {
-  await page.locator('#files').setInputFiles([
-    file('photo.jpg', jpeg()),
-    file('trap.jpg', bytes(jpeg(), program())),
-    file('locked.pdf', pdf('9 0 obj\n<< /Encrypt 8 0 R >>\nendobj\n')),
-    file('empty.jpg', ''),
-  ]);
-  await expect(page.locator('.result')).toHaveText(['Nothing found', 'Dangerous', 'Not fully checked', 'Not fully checked']);
-  await expect(page.locator('#results > li').nth(1)).toContainText('There is a program hidden inside this file. It starts at byte');
-  await expect(page.locator('#results > li').nth(0)).toContainText("It can't prove a file is safe.");
-  await expect(page.locator('#results > li').nth(1)).not.toContainText("It can't prove a file is safe.");
-  const link = page.locator('#results a').first();
-  await expect(link).toHaveAttribute('href', /^https:\/\/www\.virustotal\.com\/gui\/file\/[0-9a-f]{64}$/);
-  await expect(link).toHaveAttribute('rel', 'noreferrer');
+test('warns about a dangerous download', async ({ app: { worker, page, downloads, download } }) => {
+  const item = await download('holiday #1 100%.jpg', bytes(jpeg(), program()));
+  await expect(item.locator('.result')).toHaveText('Dangerous');
+  await expect(item).toContainText('There is a program hidden inside this file. It starts at byte');
+  await expect(item).not.toContainText("It can't prove a file is safe.");
+  await expect.poll(() => warnings(worker)).toBe(1);
+
+  const file = path.join(downloads, 'holiday #1 100%.jpg');
+  expect(existsSync(file)).toBe(true);
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await item.getByRole('button', { name: 'Delete this file' }).click();
+  expect(existsSync(file)).toBe(true);
+  page.once('dialog', (dialog) => dialog.accept());
+  await item.getByRole('button', { name: 'Delete this file' }).click();
+  await expect(item).toContainText('Deleted from your computer.');
+  expect(existsSync(file)).toBe(false);
 });
 
-test('shows names as text', async ({ page }) => {
-  await page.locator('#files').setInputFiles([file('<img src=x>.jpg', jpeg()), file('photo\u202egpj.exe', program())]);
-  await expect(page.locator('#results h2')).toHaveText(['<img src=x>.jpg', 'photogpj.exe']);
-  await expect(page.locator('#results img')).toHaveCount(0);
-  await expect(page.locator('.result')).toHaveText(['Nothing found', 'Dangerous']);
+test('stays quiet about ordinary downloads', async ({ app: { worker, download } }) => {
+  const photo = await download('photo.jpg', jpeg());
+  await expect(photo.locator('.result')).toHaveText('Nothing found');
+  await expect(photo).toContainText("It can't prove a file is safe.");
+  await expect(photo.locator('a')).toHaveAttribute('href', /^https:\/\/www\.virustotal\.com\/gui\/file\/[0-9a-f]{64}$/);
+  await expect(photo.locator('a')).toHaveAttribute('rel', 'noreferrer');
+  await expect((await download('locked.pdf', pdf('9 0 obj\n<< /Encrypt 8 0 R >>\nendobj\n'))).locator('.result')).toHaveText('Not fully checked');
+  await expect((await download('notes.txt', 'hello')).locator('.result')).toHaveText('Not fully checked');
+  expect(await warnings(worker)).toBe(0);
+  expect(await badge(worker)).toBe('');
 });
 
-test('accepts dropped files anywhere on the page', async ({ page }) => {
-  const transfer = await page.evaluateHandle(() => {
-    const data = new DataTransfer();
-    data.items.add(new File(['MZ'], 'invoice.pdf.exe'));
-    return data;
+test('works while its page is closed and its background worker is asleep', async ({ app: { context, page, address, save, download } }) => {
+  await download('first.jpg', jpeg());
+  await expect(page.locator('.result')).toHaveText('Nothing found');
+  const session = await context.newCDPSession(page);
+  await session.send('ServiceWorker.enable');
+  await session.send('ServiceWorker.stopAllWorkers');
+  await page.goto('about:blank');
+  await save('invoice.pdf.exe', program());
+  await page.waitForTimeout(3000);
+  await page.addInitScript(() => (window.before = chrome.action.getBadgeText({})));
+  await page.goto(`${address}page.html`);
+  await expect(page.locator('.result')).toHaveText(['Dangerous', 'Nothing found']);
+  expect(await page.evaluate(() => window.before)).toBe('!');
+  expect(await page.evaluate(async () => Object.keys(await chrome.notifications.getAll()).length)).toBe(1);
+  await expect.poll(() => page.evaluate(() => chrome.action.getBadgeText({}))).toBe('');
+});
+
+test('still checks the name of a file it cannot read', async ({ app: { worker, page } }) => {
+  await page.evaluate(() => chrome.offscreen.createDocument({ url: 'ui/offscreen.html', reasons: ['WORKERS'], justification: 'test' }));
+  await worker.evaluate(async () => {
+    await chrome.storage.session.set({ 7: { id: 7, name: '<img src=x>.pdf.exe', time: 1 } });
+    await chrome.runtime.sendMessage({ check: { id: 7, name: '<img src=x>.pdf.exe', url: 'file:///C:/missing/file', size: 5 } });
   });
-  await page.dispatchEvent('h1', 'drop', { dataTransfer: transfer });
-  await expect(page.locator('.result')).toHaveText(['Dangerous']);
+  await expect(page.locator('.result')).toHaveText('Dangerous');
+  await expect(page.locator('#results')).toContainText("This file couldn't be read.");
+  await expect(page.locator('#results h3')).toHaveText('<img src=x>.pdf.exe');
+  await expect(page.locator('#results img')).toHaveCount(0);
 });
 
-test('blocks network requests', async ({ page }) => {
+test('explains the setting it needs', async ({ app: { page } }) => {
+  await expect(page.locator('#setup')).toBeHidden();
+  await page.addInitScript(() => (chrome.extension.isAllowedFileSchemeAccess = async () => false));
+  await page.reload();
+  await expect(page.locator('#setup')).toContainText('Allow access to file URLs');
+});
+
+test('blocks network requests', async ({ app: { page } }) => {
   const blocked = await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -68,9 +131,10 @@ test('blocks network requests', async ({ page }) => {
   expect(blocked).toBe('connect-src');
 });
 
-test('stops a check that takes too long', async ({ page }) => {
-  await page.clock.install();
-  await page.evaluate(() => {
+test('stops a check that takes too long', async ({ app: { context, worker, page, address } }) => {
+  const checker = await context.newPage();
+  await checker.clock.install();
+  await checker.addInitScript(() => {
     window.Worker = class {
       postMessage() {
         this.onmessage({ data: { finding: { id: 'name-double', level: 'dangerous' } } });
@@ -78,9 +142,13 @@ test('stops a check that takes too long', async ({ page }) => {
       terminate() {}
     };
   });
-  await page.locator('#files').setInputFiles([file('slow.jpg', jpeg())]);
-  await expect(page.locator('.result')).toHaveText(['Checking…']);
-  await page.clock.runFor(31_000);
-  await expect(page.locator('.result')).toHaveText(['Dangerous']);
+  await checker.goto(`${address}offscreen.html`);
+  await worker.evaluate(async () => {
+    await chrome.storage.session.set({ 7: { id: 7, name: 'slow.jpg', time: 1 } });
+    await chrome.runtime.sendMessage({ check: { id: 7, name: 'slow.jpg', url: '', size: 5 } });
+  });
+  await expect(page.locator('.result')).toHaveText('Checking…');
+  await checker.clock.runFor(31_000);
+  await expect(page.locator('.result')).toHaveText('Dangerous');
   await expect(page.locator('#results')).toContainText('The check took too long and was stopped.');
 });

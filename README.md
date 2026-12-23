@@ -2,8 +2,10 @@
 
 # Doubtfile
 
-A browser extension that tells you whether a file is pretending to be something else, or hiding a program or script inside.
-Drop in a file and get a result with reasons in plain words.
+A browser extension that checks every file you download, and warns you if it's pretending to be something else or hiding a program or script inside.
+
+If a file looks Dangerous or Suspicious, you get a desktop warning and a "!" on the toolbar icon. Otherwise it stays quiet.
+Click the toolbar icon to see recent downloads with reasons in plain words.
 
 It isn't an antivirus, and it never says a file is safe.
 
@@ -22,7 +24,15 @@ It isn't an antivirus, and it never says a file is safe.
 
 ## Privacy
 
-Files are checked on your computer. The extension asks for no permissions, and its security policy blocks network requests.
+Files are checked on your computer, and the extension's security policy blocks requests to the internet.
+The list of recent downloads is kept in memory and clears when you close the browser.
+
+It needs these permissions:
+
+- **Downloads:** to know when a download finishes, and to delete a file when you ask
+- **File access:** to read the downloaded file. Chrome keeps this off until you turn it on. Chrome's switch covers all your files, but Doubtfile only opens finished downloads
+- **Notifications, storage and offscreen:** to warn you, remember recent results, and run checks in the background
+
 The VirusTotal link sends the file's fingerprint only if you click it. The file isn't uploaded.
 
 ## Install (developer mode)
@@ -31,6 +41,7 @@ The VirusTotal link sends the file's fingerprint only if you click it. The file 
 2. Open `chrome://extensions` (Brave: `brave://extensions`, Edge: `edge://extensions`)
 3. Turn on **Developer mode** and click **Load unpacked**
 4. Choose the `extension` folder
+5. If the Doubtfile page says there's one step left, turn on **Allow access to file URLs** in its settings
 
 ## Measured results
 
@@ -51,6 +62,8 @@ Most of the sample photos are from older cameras, so photos from recent phones a
 
 ## Limits
 
+- It checks a file after it has been saved, so wait a moment before opening it. It warns you but doesn't block or remove the file.
+- It only sees downloads made by the browser it's installed in, and skips private windows unless you allow them.
 - It doesn't recognize known viruses. Keep your antivirus on.
 - It can miss encrypted or deliberately scrambled content.
 - It doesn't detect files that attack a flaw in a PDF reader or image viewer.

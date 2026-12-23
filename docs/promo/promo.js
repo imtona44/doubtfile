@@ -106,38 +106,48 @@ function card(t, sweep, a, bare) {   // 600 x 640, centred
 
 // ---------- demo ----------
 const DROP = 14.0, FOUND = 15.9;
-const cursorAt = (t) => { const p = soft(seg(t, 12.75, 1.25)); const q = io(seg(t, 14.25, 1.1)); return [mix(mix(700, 1400, p), 1660, q), mix(mix(1180, 520, p) - Math.sin(p * Math.PI) * 60, 930, q)]; };
-function appWindow(t) {   // top left is 0,0; the size is 1060 x 800
-  const s = 1.45;
+const BUTTON = [1620, 520], TOAST = [1490, 866];
+const cursorAt = (t) => { const p = soft(seg(t, 12.75, 1.2)), q = io(seg(t, 14.35, 1.2)); return [mix(mix(760, BUTTON[0], p), 700, q), mix(mix(1190, BUTTON[1], p) - Math.sin(p * Math.PI) * 60, 1210, q)]; };
+const ui = (str, x, y, size, c, weight = 400) => text(str, x, y, size, c, { font: 'ui', weight });
+function appWindow(t) {   // a browser on a photo website. Top left is 0,0; the size is 1060 x 800
   shadow(90, 40, 0.24, () => { box(0, 0, 1060, 800, 24); fill(WHITE); });
   g.save(); box(0, 0, 1060, 800, 24); g.clip();
-  g.fillStyle = '#E4DFF6'; g.fillRect(0, 0, 1060, 62); box(20, 12, 270, 70, 14); fill(WHITE);
-  at(48, 38, 0.125, 0, () => symbol(VIOLET, WHITE, {})); text('Doubtfile', 70, 45, 20, INK, { font: 'ui', weight: 400 });
+  g.fillStyle = '#E4DFF6'; g.fillRect(0, 0, 1060, 62); box(20, 12, 270, 70, 14); fill(WHITE); g.fillStyle = WHITE; g.fillRect(0, 62, 1060, 62);
+  box(38, 27, 24, 24, 7); fill('#F2A7B8'); ui('Holiday photos', 74, 46, 21, INK);
   g.fillStyle = '#b9b2d4'; for (const x of [960, 994, 1028]) { g.beginPath(); g.arc(x, 31, 7, 0, 7); g.fill(); }
-  g.translate(44, 62);
-  const ui = (str, x, y, size, c, weight = 400) => text(str, x, y, size * s, c, { font: 'ui', weight });
-  ui('Doubtfile', 0, 72, 28, '#000', 700);
-  ui('Finds files that pretend to be something else, or hide a program or', 0, 120, 16, '#000'); ui('script. Your files stay on this computer.', 0, 155, 16, '#000');
-  const over = seg(t, 13.6, 0.2) * (1 - seg(t, DROP + 0.1, 0.3));
-  box(0, 186, 972, 196, 12); g.fillStyle = `rgba(138,102,240,${0.1 * over})`; g.fill();
-  g.setLineDash([9, 7]); g.lineWidth = 3; g.strokeStyle = blend(LINE, '#000000', over); g.stroke(); g.setLineDash([]);
-  ui('Drop files here, or choose them', 44, 244, 16, '#000', 700); ui('JPG and PDF files get a full check. Other files get a name and type check.', 44, 285, 14, MUTED);
-  box(44, 312, 136, 36, 5); fill('#EFEFEF'); g.lineWidth = 1.5; g.strokeStyle = '#767676'; g.stroke(); ui('Choose Files', 55, 337, 13.3, '#000'); ui('No file chosen', 192, 337, 13.3, '#000');
-  const show = out(seg(t, DROP + 0.12, 0.6));
-  alpha(show, () => {
-    g.translate(0, (1 - show) * 50);
-    const grow = out(seg(t, FOUND, 0.7));
-    box(0, 408, 972, mix(112, 268, grow), 12); g.lineWidth = 1.5; g.strokeStyle = LINE; g.stroke(); g.save(); g.clip();
-    ui('holiday.jpg', 24, 450, 16, '#000', 700);
-    alpha(1 - seg(t, FOUND, 0.15), () => ui('Checking' + '.'.repeat(3), 24, 492, 20, '#000', 700));
-    const r = spring(t, FOUND, 2, 0.6);
-    if (r > 0) at(24, 494, mix(0.8, 1, r), 0, () => alpha(seg(t, FOUND, 0.15), () => text('Dangerous', 0, 0, 20 * s, DANGER, { font: 'ui', weight: 700 })));
-    const line = (d, fn) => { const e = out(seg(t, FOUND + d, 0.6)); alpha(e, () => { g.translate(0, (1 - e) * 24); fn(); }); };
-    line(0.15, () => { disc(48, 541, 4, '#000'); ui('There is a program hidden inside this file. It starts at byte 2,481,664.', 66, 549, 16, '#000'); });
-    line(0.3, () => { ui("Look up this file's fingerprint on VirusTotal", 24, 610, 14, '#0000EE'); const w = g.measureText("Look up this file's fingerprint on VirusTotal").width; g.fillStyle = '#0000EE'; g.fillRect(24, 614, w, 1.5); ui(". The file isn't uploaded.", 24 + w, 610, 14, MUTED); });
-    g.restore();
+  box(28, 72, 840, 42, 21); fill('#F1EEF9'); ui('photos.example', 52, 100, 21, MUTED);
+  g.fillStyle = '#E7E3F2'; g.fillRect(0, 123, 1060, 1.5);
+  // the page
+  g.save(); box(44, 166, 560, 448, 18); g.clip(); g.translate(324, 390); g.scale(560 / 600, 448 / 480); photo(4 + t * 0.1); g.restore();
+  ui('Sunset over', 644, 206, 44, INK, 700); ui('the hills', 644, 260, 44, INK, 700); ui('holiday.jpg', 644, 306, 24, MUTED);
+  const press = 1 - 0.05 * Math.sin(seg(t, DROP - 0.1, 0.3) * Math.PI), near = seg(t, 13.65, 0.2) * (1 - seg(t, 14.5, 0.3));
+  at(830, 380, press, 0, () => { box(-186, -42, 372, 84, 42); fill(blend(INK, '#3B3557', near)); text('Download', 0, 11, 31, WHITE, { font: 'ui', weight: 600, align: 'center' }); });
+  g.fillStyle = '#ECE9F5'; for (const [x, y, w] of [[644, 462, 372], [644, 498, 330], [644, 534, 250], [44, 652, 560], [44, 688, 480], [44, 724, 520]]) { box(x, y, w, 16, 8); g.fill(); }
+  // the toolbar: a download that fills up, then Doubtfile's icon
+  const got = soft(seg(t, 14.45, 0.75)), ring = 1 - seg(t, 15.5, 0.3);
+  at(918, 93, 1 + 0.12 * Math.sin(seg(t, 14.6, 0.35) * Math.PI), 0, () => {
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = INK; g.beginPath(); g.moveTo(0, -11); g.lineTo(0, 5); g.moveTo(-7, -1); g.lineTo(0, 6); g.lineTo(7, -1); g.moveTo(-10, 12); g.lineTo(10, 12); g.stroke();
+    if (got > 0) alpha(ring, () => { g.lineWidth = 4; g.strokeStyle = VIOLET; g.beginPath(); g.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + got * Math.PI * 2); g.stroke(); });
   });
+  const seek = seg(t, 15.0, 0.9), hop = Math.sin(seg(t, FOUND, 0.4) * Math.PI);
+  at(990, 93 - hop * 6, 0.165 * (1 + 0.55 * soft(seg(t, 15.0, 0.25)) * (1 - seg(t, FOUND + 0.4, 0.4))), 0, () => symbol(VIOLET, WHITE, { doubt: spring(t, FOUND, 2.2, 0.55), look: [Math.sin(seek * Math.PI * 4) * 9 * (seek < 1), 0] }));
+  const b = spring(t, FOUND, 2.4, 0.5); if (b > 0) at(1006, 106, b, 0, () => { box(-12, -12, 24, 24, 7); fill(DANGER); text('!', 0, 7, 20, WHITE, { font: 'ui', weight: 700, align: 'center' }); });
   g.restore();
+}
+// The file on its way from the button to the toolbar.
+function flight(t) {
+  const p = seg(t, DROP + 0.02, 0.72); if (p <= 0 || p >= 1) return;
+  const e = soft(p), x = mix(BUTTON[0], 1708, e), y = mix(BUTTON[1], 233, e) - Math.sin(e * Math.PI) * 70;
+  at(x, y, mix(0.05, 0.3, out(seg(p, 0, 0.4))) * (1 - 0.88 * inn(seg(p, 0.45, 0.55))), 0.12 * Math.sin(e * Math.PI), () => card(4, 0, 0));
+}
+function toast(t) {   // the extension's real warning
+  const e = spring(t, FOUND, 1.5, 0.74); if (e <= 0) return;
+  at(TOAST[0] + (1 - e) * 900, TOAST[1], 1, 0, () => {
+    shadow(70, 26, 0.32, () => { box(-370, -112, 740, 224, 26); fill(WHITE); });
+    at(-286, 0, 0.56, 0, () => symbol(VIOLET, WHITE, { doubt: 1 }));
+    ui('Dangerous: holiday.jpg', -200, -46, 33, DANGER, 700);
+    ui('There is a program hidden inside this file.', -200, 4, 27, '#000'); ui("Don't open it. Click to see details.", -200, 44, 27, '#000');
+  });
 }
 function pointer(x, y, s) { at(x, y, s, 0, () => shadow(12, 5, 0.35, () => { g.beginPath(); [[0, 0], [0, 47], [11, 37], [18, 54], [27, 50], [20, 34], [35, 33]].forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.closePath(); g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = WHITE; g.stroke(); fill(INK); })); }
 
@@ -150,10 +160,10 @@ function laptop(t, a) {
     box(-340, 164, 680, 34, 17); fill('#5A5280');
   });
 }
-function toggles(t, a) {
-  [0, 1, 2].forEach((i) => { const s = out(seg(t, a + i * 0.08, 0.8)); alpha(s, () => { g.save(); g.translate((1 - s) * 160, -150 + i * 150);
-    box(-300, -56, 600, 112, 30); fill('rgba(255,255,255,.16)'); box(-262, -13, [250, 310, 200][i], 26, 13); fill('rgba(255,255,255,.75)');
-    const p = io(seg(t, a + 0.55 + i * 0.14, 0.42)); box(150, -33, 116, 66, 33); fill(blend('#FFFFFF', '#6A49C9', p)); disc(mix(233, 183, p), 0, 25, blend(VIOLET, '#FFFFFF', p)); g.restore(); }); });
+function files(t, a) {
+  ['photo.jpg', 'invoice.pdf', 'holiday.jpg'].forEach((name, i) => { const s = out(seg(t, a + i * 0.08, 0.8)); alpha(s, () => { g.save(); g.translate((1 - s) * 160, -160 + i * 160);
+    box(-310, -64, 620, 128, 32); fill('rgba(255,255,255,.17)'); text(name, -268, 15, 44, WHITE, { weight: 600, track: -0.8 });
+    const p = spring(t, a + 0.74 + i * 0.14, 2, 0.55); at(236, 0, 0.42 * p, 0, () => symbol(WHITE, VIOLET, { doubt: i === 2 ? spring(t, a + 1.12, 2, 0.6) : 0 })); g.restore(); }); });
 }
 function wifi(t, a) {
   g.lineCap = 'round'; g.lineWidth = 44;
@@ -164,7 +174,7 @@ function wifi(t, a) {
 }
 const FACTS = [
   { a: 20, bg: INK, fg: WHITE, lines: ['Checks on', 'your computer.'], art: laptop },
-  { a: 22, bg: VIOLET, fg: WHITE, lines: ['Asks for no', 'permissions.'], art: toggles },
+  { a: 22, bg: VIOLET, fg: WHITE, lines: ['Checks every', 'download.'], art: files },
   { a: 24, bg: PAPER, fg: INK, lines: ['Works', 'offline.'], art: wifi },
 ];
 // A panel pushes up over the last one, which drifts away more slowly.
@@ -202,27 +212,26 @@ function opening(t) {
     if (lock > 0 && t < 12.2) { const off = inn(seg(t, 11.3, 0.4)); if (off < 1) at(x - 128 * S, 540 - 128 * S, S, 0, () => { g.save(); g.beginPath(); g.rect(230, 30, 1100, 190); g.clip(); g.translate(0, -off * 190); letters(WHITE, t, 10.22); g.restore(); }); }
     const [cx, cy] = cursorAt(t), watch = soft(seg(t, 12.4, 0.5));
     const glance = Math.sin(seg(t, 8.95, 0.9) * Math.PI * 2) * 7 * (1 - seg(t, 9.8, 0.1));
-    const dx = cx - px, dy = cy - py, d = Math.hypot(dx, dy);
+    const turn = io(seg(t, FOUND, 0.5)), dx = mix(cx, TOAST[0], turn) - px, dy = mix(cy, TOAST[1], turn) - py, d = Math.hypot(dx, dy);
     const look = [glance + (dx / d) * 7 * watch, (dy / d) * 9 * watch];
     const doubt = mix(spring(t, 9.75, 2, 0.6), 0, io(seg(t, 12.2, 0.4))) + spring(t, FOUND, 2.2, 0.55);
     const hop = Math.sin(seg(t, FOUND, 0.45) * Math.PI) * -26;
     const zoom = soft(seg(t, 17.15, 1.3));
     g.save(); camera(zoom);
     if (t > 11.9) {
-      headline(['Drop in a file.'], 90, 330, 68, INK, t, 12.5, 15.35); headline(['Get a plain', 'answer.'], 90, 270, 68, INK, t, 15.75, 16.95);
+      headline(['Download', 'a file.'], 90, 270, 68, INK, t, 12.5, 15.35); headline(['Doubtfile', 'checks it.'], 90, 270, 68, INK, t, 15.75, 16.95);
       const rise = spring(t, 12.0, 1.15, 0.8); if (rise > 0) at(790, mix(1200, 140, rise), 1, 0, () => appWindow(t));
     }
     alpha(1, () => at(lx, py + hop + Math.sin(t * 1.6) * 5 * soft(seg(t, 12.5, 1)), s, 0, () => symbol(VIOLET, WHITE, { open: open * (1 - blink(t, 13.1)) * (1 - blink(t, 18.4)), doubt, look })));
     if (t > 12.5) {
-      const held = 1 - inn(seg(t, DROP, 0.22));
-      if (held > 0) at(cx + 20, cy + 40, 0.3 * mix(0.4, 1, held), -0.06, () => alpha(held, () => card(4, 0, 0)));
+      flight(t); toast(t);
       pointer(cx, cy, 1.15 * (1 - 0.14 * Math.sin(seg(t, DROP - 0.12, 0.3) * Math.PI)));
     }
     g.restore();
   }
 }
 const blink = (t, a) => Math.sin(seg(t, a, 0.24) * Math.PI);
-const camera = (z) => { const s = mix(1, 1.5, z); g.translate((960 - 1310 * 1.5) * z, (560 - 735 * 1.5) * z); g.scale(s, s); };
+const camera = (z) => { const s = mix(1, 1.5, z); g.translate((960 - 1490 * 1.5) * z, (540 - 850 * 1.5) * z); g.scale(s, s); };
 function ending(t) {
   const s = spring(t, 26.25, 1.35, 0.62), S = 1.25, lx = 960 - (WORD_END / 2 + 22) * S;
   const slide = io(seg(t, 26.85, 0.75)), y = 455;
