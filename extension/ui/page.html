@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title>Doubtfile</title>
+    <link rel="stylesheet" href="page.css">
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Doubtfile</h1>
+      <p>Finds files that pretend to be something else, or hide a program or script. Your files stay on this computer.</p>
+      <label id="drop">
+        <strong>Drop files here, or choose them</strong>
+        <span>JPG and PDF files get a full check. Other files get a name and type check.</span>
+        <input id="files" type="file" multiple>
+      </label>
+      <p id="message" role="alert"></p>
+      <ul id="results" aria-live="polite"></ul>
+    </main>
+  </body>
+</html>

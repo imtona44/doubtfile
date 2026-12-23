@@ -1,0 +1,26 @@
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#c8ccd2, #454b54);
+  --muted: light-dark(#59616b, #a5adb8);
+  --dangerous: light-dark(#b3261e, #ff8a80);
+  --suspicious: light-dark(#8a5000, #ffb95c);
+  --unchecked: light-dark(#59616b, #b4bcc7);
+  --nothing: light-dark(#1b6b3a, #7ddb9b);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+/* Chrome shrinks body text on extension pages. */
+body { font-size: 1rem; }
+main { max-width: 42rem; margin: 0 auto; padding: 2rem 1rem; }
+h1 { margin: 0; font-size: 1.75rem; }
+#drop { display: grid; gap: 0.5rem; padding: 2rem; border: 2px dashed var(--line); border-radius: 8px; cursor: pointer; }
+#drop:hover, #drop:focus-within, .dragging #drop { border-color: currentColor; }
+#drop span, .small { color: var(--muted); font-size: 0.875rem; }
+#results { display: grid; gap: 1rem; padding: 0; list-style: none; }
+#results > li { padding: 1rem; border: 1px solid var(--line); border-radius: 8px; }
+#results h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+#results h2 bdi { white-space: pre-wrap; }
+.result { margin: 0.25rem 0; font-size: 1.25rem; font-weight: 700; }
+.dangerous { color: var(--dangerous); }
+.suspicious { color: var(--suspicious); }
+.unchecked { color: var(--unchecked); }
+.nothing { color: var(--nothing); }
