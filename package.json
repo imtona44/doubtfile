@@ -1,8 +1,31 @@
 {
-  "name": "doubtfile",
-  "version": "0.1.0",
-  "private": true,
+  "name": "@imtona44/doubtfile",
+  "version": "1.0.0",
+  "description": "Finds disguised files, and programs or scripts hidden inside JPG and PDF files",
+  "keywords": [
+    "file-type",
+    "pdf",
+    "jpeg",
+    "security",
+    "chrome-extension"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/imtona44/doubtfile.git"
+  },
   "type": "module",
+  "exports": {
+    ".": "./extension/engine/check.js",
+    "./messages": "./extension/ui/messages.js"
+  },
+  "files": [
+    "extension/engine",
+    "extension/ui/messages.js"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "test:e2e": "playwright test",
