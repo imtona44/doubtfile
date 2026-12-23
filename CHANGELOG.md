@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 (2026-12-24)
+
+- The "!" on the toolbar icon now stays until you've actually seen the results page. Before, a Doubtfile tab open in the background could clear it. Desktop warnings weren't affected.
+
+To install or update, download the `doubtfile` zip below and follow the steps in the [README](https://github.com/imtona44/doubtfile#install).
+
 ## 1.0.0 (2026-12-24)
 
 The first release of Doubtfile, a browser extension that checks your downloads for disguised files and hidden programs.

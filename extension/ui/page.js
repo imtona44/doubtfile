@@ -64,10 +64,16 @@ async function render() {
   const entries = Object.values(await chrome.storage.session.get()).sort((a, b) => b.time - a.time);
   $('empty').hidden = entries.length > 0;
   $('results').replaceChildren(...entries.map(show));
-  chrome.action.setBadgeText({ text: '' });
+  clearBadge();
+}
+
+// A tab in the background hasn't been seen, so it leaves the "!" on the icon.
+function clearBadge() {
+  if (document.visibilityState === 'visible') chrome.action.setBadgeText({ text: '' });
 }
 
 $('settings').addEventListener('click', () => chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` }));
 $('setup').hidden = await chrome.extension.isAllowedFileSchemeAccess();
+document.addEventListener('visibilitychange', clearBadge);
 chrome.storage.session.onChanged.addListener(render);
 await render();

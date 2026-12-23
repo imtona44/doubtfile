@@ -1,6 +1,6 @@
 {
   "name": "@imtona44/doubtfile",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Finds disguised files, and programs or scripts hidden inside JPG and PDF files",
   "keywords": [
     "file-type",

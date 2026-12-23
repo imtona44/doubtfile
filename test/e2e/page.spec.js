@@ -18,11 +18,12 @@ const test = base.extend({
       args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
     });
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-    const page = await context.newPage();
+    const address = `chrome-extension://${worker.url().split('/')[2]}/ui/`;
+    // Installing opens the page.
+    await expect.poll(() => context.pages().some((tab) => tab.url() === `${address}page.html`)).toBe(true);
+    const page = context.pages().find((tab) => tab.url() === `${address}page.html`);
     const downloads = path.join(folder, 'downloads');
     await (await context.newCDPSession(page)).send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
-    const address = `chrome-extension://${worker.url().split('/')[2]}/ui/`;
-    await page.goto(`${address}page.html`);
 
     // Downloads a file from a real local website.
     const files = new Map();
@@ -92,13 +93,26 @@ test('works while its page is closed and its background worker is asleep', async
   await session.send('ServiceWorker.stopAllWorkers');
   await page.goto('about:blank');
   await save('invoice.pdf.exe', program());
-  await page.waitForTimeout(3000);
-  await page.addInitScript(() => (window.before = chrome.action.getBadgeText({})));
+  await page.goto(`${address}page.css`); // part of the extension, but it doesn't clear the badge
+  await expect.poll(() => page.evaluate(() => chrome.action.getBadgeText({})), { timeout: 20_000 }).toBe('!');
   await page.goto(`${address}page.html`);
   await expect(page.locator('.result')).toHaveText(['Dangerous', 'Nothing found']);
-  expect(await page.evaluate(() => window.before)).toBe('!');
   expect(await page.evaluate(async () => Object.keys(await chrome.notifications.getAll()).length)).toBe(1);
   await expect.poll(() => page.evaluate(() => chrome.action.getBadgeText({}))).toBe('');
+});
+
+test('keeps the mark on the icon until the page is seen', async ({ app: { worker, page, download } }) => {
+  const see = (state) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'visibilityState', { value, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  await see('hidden');
+  const item = await download('invoice.pdf.exe', program());
+  await expect(item.locator('.result')).toHaveText('Dangerous');
+  expect(await badge(worker)).toBe('!');
+  await see('visible');
+  await expect.poll(() => badge(worker)).toBe('');
 });
 
 test('still checks the name of a file it cannot read', async ({ app: { worker, page } }) => {
